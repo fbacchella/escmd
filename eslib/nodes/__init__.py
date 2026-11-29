@@ -19,8 +19,10 @@ class NodesDispatcher(Dispatcher):
 
     def fill_parser(self, parser):
         parser.add_option("-n", "--node", dest="node_name", help="nodes filter")
+        parser.add_option("--nodespool", dest="nodespool_name", help="nodes filter, using a nodespool defined in the [nodespools] section of the configuration file, replaces --node")
 
-    def check_noun_args(self, running, node_name=None, **kwargs):
+    def check_noun_args(self, running, node_name=None, nodespool_name=None, **kwargs):
+        node_name = self.api.resolve_node_name(node_name, nodespool_name)
         running.node_name = node_name
         return super().check_noun_args(running, node_name=node_name, **kwargs)
 

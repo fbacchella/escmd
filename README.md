@@ -104,6 +104,20 @@ be stored and can use alternative credential cache, for more information see [MI
 It uses [Python's GSSAPI](https://pypi.python.org/pypi/gssapi) but it's imported only if needed, so installation is not mandatory.
 
 
+Node pools
+----------
+
+Instead of listing node names on the command line with `-n`/`--node`, a `node` noun can use `--nodespool` to
+select a pool of nodes declared in the ini file. Node pools are declared in an optionnal `[nodespools]` section,
+each entry being a pool name associated to a comma separated list of node names:
+
+    [nodespools]
+    hot = node1,node2,node3
+    warm = node4,node5
+
+With such a configuration, `escmd node --nodespool hot list` is equivalent to `escmd node -n node1,node2,node3 list`.
+`--node` and `--nodespool` are mutually exclusive.
+
 Noun and verbs
 --------------
 

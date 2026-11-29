@@ -1,7 +1,7 @@
 from configparser import ConfigParser
 from elasticsearch import Elasticsearch
 from eslib.asynctransport import AsyncTransport
-from eslib.exceptions import resolve_exception
+from eslib.exceptions import ESLibError, resolve_exception
 from asyncio import create_task, ensure_future, wait, FIRST_COMPLETED
 import copy
 import urllib.parse
@@ -37,10 +37,10 @@ class ConfigurationError(Exception):
 
 class Context(object):
     # The settings that store boolean values
-    boolean_options = {'api': frozenset(['debug', 'kerberos', 'sniff']), 'logging': {}, 'kerberos': {}, 'ssl': frozenset(['verify_certs']), 'pycurl': {}}
+    boolean_options = {'api': frozenset(['debug', 'kerberos', 'sniff']), 'logging': {}, 'kerberos': {}, 'ssl': frozenset(['verify_certs']), 'pycurl': {}, 'nodespools': {}}
 
     # The settings that store integer values
-    integer_options = {'api': frozenset(['timeout', 'maxactive']), 'logging': {}, 'kerberos': {}, 'ssl': {}, 'pycurl': {}}
+    integer_options = {'api': frozenset(['timeout', 'maxactive']), 'logging': {}, 'kerberos': {}, 'ssl': {}, 'pycurl': {}, 'nodespools': {}}
 
     # mapping from command line options to configuration options:
     arg_options = {'debug': ['api', 'debug'],
@@ -101,7 +101,8 @@ class Context(object):
         'pycurl': {
             'libcurl_path': None,
             'pycurl_path': None
-        }
+        },
+        'nodespools': {}
     }
 
     def __init__(self, config_file=None, **kwargs):
@@ -140,6 +141,11 @@ class Context(object):
                     self.current_config[section][k] = config.getint(section, k)
                 else:
                     self.current_config[section][k] = v
+
+        # nodespools are declared as a comma separated list of node names
+        for pool_name, node_list in self.current_config['nodespools'].items():
+            self.current_config['nodespools'][pool_name] = [n.strip() for n in node_list.split(',') if n.strip() != '']
+
         # extract values from explicit arguments or else from config file
         for arg_name, arg_destination in Context.arg_options.items():
             if arg_name in kwargs:
@@ -222,6 +228,32 @@ class Context(object):
                 self.current_config['ssl']['key_type'] = 'PEM'
 
         self.type_handling = type_handling_resolver(self.current_config['api']['type_handling'])
+
+    def get_nodespool(self, nodespool_name):
+        """
+        Resolve a nodespool name, declared in the [nodespools] section of the configuration file,
+        into the list of node names it contains.
+        :param nodespool_name: the name of the nodespool
+        :return: a list of node names
+        """
+        nodespools = self.current_config.get('nodespools', {})
+        if nodespool_name not in nodespools:
+            raise ESLibError("Unknown nodespool: '%s'" % nodespool_name)
+        return nodespools[nodespool_name]
+
+    def resolve_node_name(self, node_name=None, nodespool_name=None):
+        """
+        Mutualize the resolution of the --node and --nodespool arguments into a single node_name. The options --node and
+        --nodespool are mutually exclusive.
+        :param node_name: the node_name explicitly given, if any
+        :param nodespool_name: the nodespool_name given, if any
+        :return: node_name unchanged, or the node names of the nodespool, if nodespool_name is given
+        """
+        if nodespool_name is not None:
+            if node_name is not None:
+                raise ESLibError("--node and --nodespool are mutually exclusive")
+            node_name = ','.join(self.get_nodespool(nodespool_name))
+        return node_name
 
     def check_pycurl(self, libcurl_path=None, pycurl_path=None):
         # Some distributions provides really old curl and pycurl
