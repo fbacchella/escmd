@@ -47,6 +47,7 @@ dispatchers = { }
 import eslib.indices
 import eslib.nodes
 import eslib.templates
+import eslib.index_templates
 import eslib.tasks
 import eslib.cluster
 import eslib.documents
@@ -56,3 +57,4 @@ import eslib.xpack
 import eslib.policies
 import eslib.searchguard
 import eslib.ilm
+import eslib.component_templates
